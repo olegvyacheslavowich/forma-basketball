@@ -2,32 +2,50 @@ const $=s=>document.querySelector(s), T=THREE, main=$('main'),canvas=$('#stage')
 const icon=p=>'<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>'
 let game=true
 const clean=$('#clean')
-let tapStart,lastTap
+let tapStart,lastTap,selfieOnly=false,selfie=false
 function cleanView(enabled){
+ selfie=enabled
  clean.checked=enabled
  document.body.classList.toggle('clean',enabled)
  tapStart=lastTap=null
 }
 cleanView(false)
-clean.onchange=()=>cleanView(clean.checked)
+clean.onchange=()=>{
+ if(!clean.checked)return leaveSelfie()
+ if(!stream)return startCamera(true)
+ enterSelfie()
+}
+function enterSelfie(){
+ release();points.clear()
+ if(game&&ball.state==='held')resetBall()
+ ctx.clearRect(0,0,W,H)
+ cleanView(true)
+}
+function leaveSelfie(){
+ if(!selfie)return
+ cleanView(false)
+ if(selfieOnly)stop()
+ else if(stream)track(++session)
+ resumeSound()
+}
 document.addEventListener('keydown',e=>{
- if(clean.checked&&e.key==='Escape')cleanView(false)
+ if(selfie&&e.key==='Escape')leaveSelfie()
 })
 document.addEventListener('fullscreenchange',()=>{
- if(!document.fullscreenElement&&clean.checked)cleanView(false)
+ if(!document.fullscreenElement&&selfie)leaveSelfie()
 })
-canvas.addEventListener('pointerdown',e=>{
- tapStart=clean.checked&&e.isPrimary?e:null
+video.addEventListener('pointerdown',e=>{
+ tapStart=selfie&&e.isPrimary?e:null
 },true)
-canvas.addEventListener('pointerup',e=>{
+video.addEventListener('pointerup',e=>{
  if(!tapStart||tapStart.pointerId!==e.pointerId)return
  const start=tapStart
  tapStart=null
  if(e.timeStamp-start.timeStamp>320||dist(e,start)>14){lastTap=null;return}
- if(lastTap&&e.timeStamp-lastTap.timeStamp<420&&dist(e,lastTap)<42)cleanView(false)
+ if(lastTap&&e.timeStamp-lastTap.timeStamp<420&&dist(e,lastTap)<42)leaveSelfie()
  else lastTap=e
 },true)
-canvas.addEventListener('pointercancel',()=>{tapStart=lastTap=null})
+video.addEventListener('pointercancel',()=>{tapStart=lastTap=null})
 
 const paths=[
 'M12 1 2 6v12l10 5 10-5V6Z M2 6l10 5 10-5M12 11v12',
@@ -155,10 +173,11 @@ canvas.onpointermove=e=>{
 }
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>game?shotPointer(e):points.delete(e.pointerId)
 canvas.onwheel=e=>{e.preventDefault();if(game)return;let d=active.userData;d.size=clamp(d.size*Math.exp(-e.deltaY*.002),.09,3)}
-document.onkeydown=e=>{if(!game&&!$('dialog').open&&e.key==='Delete')remove()}
+document.onkeydown=e=>{if(!selfie&&!game&&!$('dialog').open&&e.key==='Delete')remove()}
 let last=0
 function frame(t){
  const dt=Math.min(t-last,50)/1000;last=t
+ if(selfie){requestAnimationFrame(frame);return}
  if(game){gameFrame(t,dt);requestAnimationFrame(frame);return}
  const mid=(H-footerHeight-32)/2
  for(const m of scene.children){
@@ -184,19 +203,26 @@ function status(msg){
 }
 status()
 function stop(){
+ cleanView(false);selfieOnly=false
  if(game&&ball.owner==='hand')resetBall()
  session++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null
  release();rightLast=null;$('#mode').hidden=true
  previous=gesture=null;main.classList.remove('live');ctx.clearRect(0,0,W,H);status()
  cam.lastElementChild.textContent='Включить камеру';cameraLabel()
 }
-cam.onclick=async()=>{
- if(stream)return stop()
- cam.disabled=true;status('Подготовка камеры…')
+cam.onclick=()=>stream?stop():startCamera(false)
+async function startCamera(only){
+ cam.disabled=clean.disabled=true;status('Подготовка камеры…')
  try{
  if(!navigator.mediaDevices)throw Error('secure')
  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960}},audio:false})
- video.srcObject=stream;await video.play()
+ video.srcObject=stream;await video.play();resumeSound()
+ stream.getVideoTracks()[0].onended=stop
+ if(only){
+  selfieOnly=true
+  enterSelfie()
+  return
+ }
  main.classList.add('live');status('Загрузка модели…')
  if(!tracker){
  const {HandLandmarker}=await import(blob('vision'))
@@ -204,11 +230,10 @@ cam.onclick=async()=>{
  }
  cam.lastElementChild.textContent='Выключить камеру';cameraLabel()
  $('#mode').hidden=false;setMode(true)
- stream.getVideoTracks()[0].onended=stop
  track(++session)
  }catch(e){
  console.error(e);stop();notify(e.name==='NotAllowedError'?'Разрешите доступ к камере в настройках браузера':e.name==='NotFoundError'?'Камера не найдена':e.message==='secure'?'Откройте приложение через HTTPS или localhost':'Не удалось запустить камеру или модель. Попробуйте Chrome.')
- }finally{cam.disabled=false}
+ }finally{cam.disabled=clean.disabled=false;resumeSound()}
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 function setMode(enabled){
@@ -348,7 +373,7 @@ function control({landmarks:hands,handedness,worldLandmarks},t){
  active.rotation.z+=(-angle-active.rotation.z)*.22
 }
 function track(id){
- if(!stream||session!==id)return
+ if(selfie||!stream||session!==id)return
  if(video.readyState>=2&&video.currentTime!==videoTime){
  videoTime=video.currentTime
  try{const t=performance.now();control(tracker.detectForVideo(video,t),t)}

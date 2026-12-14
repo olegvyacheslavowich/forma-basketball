@@ -1,34 +1,68 @@
 // Synthesised effects keep the game self-contained and playable offline.
 let audioCtx,master,noiseBuffer,muted=false
 const speaker=$('#sound')
+function soundRunning(){
+ return !muted&&audioCtx?.state==='running'
+}
 function soundLabel(){
- speaker.title=muted?'Включить звук':'Выключить звук'
+ const on=soundRunning()
+ speaker.title=on?'Выключить звук':'Включить звук'
  speaker.setAttribute('aria-label',speaker.title)
- speaker.innerHTML=icon('M3 9h4l5-5v16l-5-5H3Z '+(muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14'))
+ speaker.innerHTML=icon('M3 9h4l5-5v16l-5-5H3Z '+(!on?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14'))
 }
 function unlockSound(){
- if(!game||muted)return
+ if(!game||muted||document.hidden)return
  try{
-  if(!audioCtx){
+  if(!audioCtx||audioCtx.state==='closed'){
    audioCtx=new (window.AudioContext||window.webkitAudioContext)()
-   master=audioCtx.createGain();master.gain.value=.55;master.connect(audioCtx.destination)
+   audioCtx.onstatechange=soundLabel
+   master=audioCtx.createGain();master.gain.value=.65;master.connect(audioCtx.destination)
    noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate,audioCtx.sampleRate)
    const data=noiseBuffer.getChannelData(0)
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+   // Start the output inside the trusted gesture, before camera permission prompts.
+   const prime=audioCtx.createBufferSource()
+   prime.buffer=audioCtx.createBuffer(1,1,audioCtx.sampleRate)
+   prime.connect(master);prime.start()
   }
-  if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})
- }catch{speaker.hidden=true}
+  if(audioCtx.state!=='running')audioCtx.resume().catch(soundLabel)
+  soundLabel()
+ }catch{soundLabel()}
 }
-document.addEventListener('pointerdown',unlockSound,true)
-document.addEventListener('keydown',unlockSound,true)
+function resumeSound(){
+ if(audioCtx&&!soundRunning())unlockSound()
+}
+function audioGesture(e){
+ if(speaker.contains(e.target)||soundRunning())return
+ unlockSound()
+}
+// On touch screens activation is granted on release, unlike a mouse press.
+for(const event of ['pointerup','touchend','click','keydown']){
+ document.addEventListener(event,audioGesture,{capture:true,passive:true})
+}
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')audioGesture(e)},true)
+document.addEventListener('visibilitychange',resumeSound)
+window.addEventListener('pageshow',resumeSound)
+window.addEventListener('focus',resumeSound)
 speaker.onclick=()=>{
- muted=!muted;soundLabel();unlockSound()
- if(master)master.gain.setTargetAtTime(muted?0:.55,audioCtx.currentTime,.008)
- if(!muted)effect('on')
+ muted=soundRunning()
+ if(!muted)unlockSound()
+ if(master)master.gain.setTargetAtTime(muted?0:.65,audioCtx.currentTime,.008)
+ soundLabel()
+ if(muted)return
+ if(!audioCtx)return notify('Браузер не поддерживает игровой звук')
+ const ac=audioCtx
+ ac.resume().then(()=>{
+  if(soundRunning()&&game)effect('on')
+ }).catch(soundLabel)
+ setTimeout(()=>{
+  if(!muted&&!soundRunning()&&game)notify('Звук приостановлен. Коснитесь динамика ещё раз.')
+ },1000)
 }
 soundLabel()
 function effect(name,volume=1){
- if(!audioCtx||muted||!master)return
+ if(!audioCtx||muted||!master||document.hidden)return
+ if(!soundRunning()){resumeSound();return}
  const ac=audioCtx
  function note(type,from,to,duration,gain,delay=0,attack=.005){
   const start=ac.currentTime+delay,end=start+duration

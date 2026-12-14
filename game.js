@@ -46,7 +46,6 @@ function layoutGame(){
   return
  }
  resetBall()
- if(scores.length===10&&clean.checked){restart();return}
  if(scores.length===10){ball.state='over';$('#quip').hidden=true;result.hidden=false;$('#result h2').textContent='Попаданий — '+scores.filter(Boolean).length+' из 10'}
 }
 function resetBall(){
@@ -197,8 +196,7 @@ function gameFrame(t,dt){
   const steps=Math.ceil(dt*240)
   for(let i=0;i<steps;i++){if(ball.state==="flight")moveHoop(dt/steps);simulate(dt/steps)}
   if(ball.state==='done'&&(ball.wait-=dt)<=0){
-   if(scores.length===10&&clean.checked){restart()}
-   else if(scores.length===10){
+   if(scores.length===10){
     ball.state='over';$('#quip').hidden=true;result.hidden=false;$('#result h2').textContent='Попаданий — '+scores.filter(Boolean).length+' из 10'
     effect('end')
    }else resetBall()
@@ -304,7 +302,6 @@ function drawNet(t,dt){
  ellipse(c,x,y,r,.17*r,'#b92c21',.14*r,0,Math.PI)
  ellipse(c,x,y-r*.02,r,.17*r,'#ff7839',.095*r,0,Math.PI)
  ellipse(c,x,y-r*.06,r,.17*r,'#ffcf87',.028*r,0,Math.PI)
- if(clean.checked)return
  if(ball.state==='ready'||ball.state==='held'){
   const held=ball.state==='held'
 
