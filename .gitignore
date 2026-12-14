@@ -1,0 +1,8 @@
+/index.html
+/reels/
+*.[mM][oO][vV]
+*.[mM][pP]4
+*.webm
+.DS_Store
+__pycache__/
+.env*

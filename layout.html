@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Forma — Баскетбол и 3D-фигуры</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#faf8ff;background:#03031b radial-gradient(#383163 0.7px,transparent 1px) center/17px 17px;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none}
+header,button,.brand,footer,nav,#tools,#shapes,#status{display:flex;align-items:center}
+header{height:68px;border-bottom:1px solid #393150;padding:0 2.2%;gap:16px;background:#04041bbd}
+.brand{margin-right:auto;font-size:31px;letter-spacing:-1px;font-weight:700;gap:13px}
+.brand svg{width:40px;height:40px;color:#bd8aff}
+button{color:inherit;background:transparent;border:1px solid transparent;justify-content:center;cursor:pointer;font:inherit;border-radius:12px;gap:10px;height:43px;padding:0 17px}
+button:hover{background:#ffffff17}button:active{transform:scale(.95)}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
+#help{border-color:#d7d6e6}
+#camera{background:#b68aff;color:#100921;font-weight:600}#camera:hover{background:#c7a6ff}
+main{position:absolute;inset:68px 0 0;isolation:isolate}
+video,canvas{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
+video{transform:scaleX(-1);object-fit:cover;opacity:.76;display:none}
+#stage{pointer-events:auto;touch-action:none;cursor:grab;filter:drop-shadow(0 0 12px #882aff68)}
+#stage:active{cursor:grabbing}
+#status{position:absolute;left:2.2%;top:24px;color:#aaa9c1;gap:10px;pointer-events:none}
+#status:before{content:"";background:currentColor;width:8px;height:8px;border-radius:100%}
+.live #status:before{background:#75ffc5}.live video{display:block}
+.live #status,.live #hint,.live #full{color:white;text-shadow:0 1px 4px black;background:#07071c99;border-radius:12px;padding:7px 12px}
+#mode{position:absolute;top:64px;left:2.2%;height:34px;background:#14102ee6;border-color:#ba98ff;font-size:13px}
+#full{position:absolute;right:1.5%;top:12px;padding:10px}
+footer{position:absolute;bottom:max(3.5%,env(safe-area-inset-bottom));width:100%;flex-direction:column;gap:16px;pointer-events:none}
+nav,dialog{border:1px solid #78758c;background:#0f1021f5;box-shadow:0 12px 36px #0005;border-radius:25px;color:white}
+nav{pointer-events:auto;padding:10px 17px;gap:10px}
+#shapes,#tools{gap:9px}
+nav button{height:52px;width:clamp(44px,5vw,64px);padding:0}
+#shapes svg{width:38px;height:38px;stroke-width:.85}
+[aria-pressed=true]{border-color:#d5baff;background:#b284ff30;color:#bf90ff}
+#shapes button:last-child svg{stroke-width:2.4}
+i{width:1px;height:36px;background:#858397;margin:0 6px}
+#tools svg{width:27px;height:27px}
+#color{position:relative}
+input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#swatch{display:block;border-radius:100%;width:31px;height:31px;background:#b485ff}
+#hint{color:#c3c2d3;text-align:center;font-size:15px;white-space:pre-wrap}
+dialog{padding:24px 28px;width:min(420px,94vw);line-height:1.55}
+dialog::backdrop{background:#020218aa;backdrop-filter:blur(6px)}
+h2{margin:3px 0 16px}p{color:#cfcee3}b{color:#c497ff}
+#close{float:right;padding:6px}
+[hidden]{display:none!important}
+#notice{position:absolute;left:50%;transform:translateX(-50%);top:54px;padding:12px 18px;background:#24203c;border-radius:16px;max-width:92%;text-align:center}
+@media(max-width:760px){
+header{height:58px;padding:0 12px;gap:8px}main{top:58px}.brand{font-size:22px;gap:6px}.brand svg{width:28px}header button{height:36px;font-size:13px;padding:0 10px;gap:6px}header button svg{width:18px}#help span{display:none}
+#shapes,#tools{gap:5px}nav{flex-direction:column;padding:7px;gap:4px;border-radius:19px}nav>i{display:none}
+nav button{width:min(13vw,54px);height:40px}#shapes svg{width:30px;height:30px}#tools svg{width:23px;height:23px}#swatch{width:24px;height:24px}#hint{font-size:12px;padding:0 12px}footer{gap:10px;bottom:max(14px,env(safe-area-inset-bottom))}#status{left:16px;font-size:13px}
+}
+@media(max-width:355px){.brand{font-size:18px}header{gap:4px;padding:0 6px}header button{padding:0 6px}}
+@media(max-height:530px) and (min-width:540px){header{height:48px}main{top:48px}nav{flex-direction:row;padding:4px;gap:0}nav button{width:7.5vw;height:36px}#hint{display:none}footer{bottom:6px}#tools,#shapes{gap:0}#shapes svg{width:26px}i{height:24px;margin:0 2px}}
+#switch,#restart{border-color:#ffffff40;background:#17132e}
+#switch:hover,#restart:hover{background:#352759}
+body:not(.basket) :is(#target,#sound,#quip,#court,#net,#guide,#hud,#restart,#result,#rules),.basket :is(footer,#mode,#editorRules){display:none}
+.basket #stage{filter:drop-shadow(0 6px 10px #05051e80)!important}
+.basket #status{top:23px;font-size:13px;color:#ddd9f4}
+#hud,#guide,#restart,#result{position:absolute}
+#hud,#guide,#result{left:50%;transform:translateX(-50%);text-align:center}
+#hud{top:18px;display:flex;align-items:center;gap:24px;background:#0b0824eb;padding:12px 24px;border:1px solid #6852a8;border-radius:18px;pointer-events:none}
+#hud small{font-size:10px;letter-spacing:1.4px;color:#c2b9ed;display:block;font-weight:600}
+#hud strong{display:block;font:700 25px/1.2 system-ui;white-space:nowrap;font-variant-numeric:tabular-nums}
+#score{color:#ff9d4b}
+#marks{display:flex;gap:6px}
+#marks span{width:10px;height:10px;border-radius:50%;background:#42385d}
+#marks .yes{background:#ff9440;box-shadow:0 0 7px #ff8534}
+#marks .no{background:#bd7897}
+#guide{bottom:4%;width:max-content;max-width:94%;border:1px solid #8572c866;padding:12px 20px;border-radius:30px;background:#0c0824e8;font-size:15px;pointer-events:none}
+#restart{top:12px;right:calc(1.5% + 58px);padding:10px}
+#result{top:48%;transform:translate(-50%,-50%);padding:30px;border:1px solid #8965df;border-radius:24px;background:#100c2cf7;min-width:260px;box-shadow:0 16px 80px #0009}
+#again{background:#bd92ff;color:#14062f;margin:auto;font-weight:600}
+@media(max-width:790px){
+#hud{top:8px;gap:9px;padding:8px 12px;left:12px;transform:none}
+#marks{gap:3px}#marks span{width:7px;height:7px}
+#hud strong{font-size:18px}#hud small{font-size:8px;letter-spacing:.5px}
+.basket #status{left:12px;top:67px;font-size:12px;padding:4px 7px}
+#guide{font-size:13px;padding:9px 14px;bottom:2%}
+#restart,#full{top:10px;padding:6px}
+#restart{right:49px}
+}
+@media(max-width:515px){
+.brand{font-size:0;gap:0}header{gap:5px;padding:0 7px}header button{padding:0 7px;font-size:12px}
+#camera svg{display:none}
+}
+@media(max-width:350px){.brand{display:none}header{justify-content:space-around}#marks{display:none}}
+@media(max-height:460px){#hud{padding:4px 10px;top:4px}#hud strong{font-size:16px}#guide{font-size:11px;padding:6px;bottom:1%}.basket #status{display:none}}
+.basket :is(#bones,#status,#notice,#result,#guide,#hud,#full,#restart){z-index:2}
+#level{color:#dac2ff;font-size:13px;font-weight:600;margin-bottom:9px;white-space:nowrap}
+#marks{justify-content:center}
+#sound{position:absolute;z-index:2;right:calc(1.5% + 112px);top:12px;padding:10px;border-color:#ffffff40;background:#17132e}
+#sound:hover{background:#352759}
+#quip{pointer-events:none;position:absolute;left:50%;top:61%;transform:translate(-50%,-50%) rotate(-4deg);z-index:3;text-align:center;width:max-content;max-width:92%;font:italic 950 clamp(26px,4.7vw,70px)/1.06 system-ui;letter-spacing:-.04em;text-transform:uppercase;color:#ffdb64;paint-order:stroke fill;-webkit-text-stroke:.12em #190f34;text-shadow:0 .095em #190f34,0 .14em .32em #09001999;animation:pop .28s ease-out}
+#quip.miss{color:#ff9bbd;transform:translate(-50%,-50%) rotate(3deg)}
+@keyframes pop{from{scale:.76;opacity:0}70%{scale:1.05}to{scale:1;opacity:1}}
+@media(max-width:900px){#hud{gap:12px;padding:10px 13px}#sound{right:118px}}
+@media(max-width:790px){#sound{right:92px;top:10px;padding:6px}#level{font-size:11px;margin-bottom:5px}#hud{padding:7px 10px;gap:8px}#marks{gap:3px}#marks span{width:6px;height:6px}}
+@media(max-width:410px){#hud small{font-size:7px}#level{font-size:10px}#hud{left:6px;gap:6px;padding:8px 6px}#hud strong{font-size:15px}#marks{gap:2px}}
+@media(max-width:480px){
+ #hud{width:calc(100% - 102px);max-width:292px;justify-content:space-around;left:8px;gap:4px}
+ #sound{right:51px}#restart{top:62px;right:7px}
+ #level{white-space:normal;line-height:1.1}
+ #marks span{width:5px;height:5px}
+ .basket #status{max-width:calc(100% - 68px)}
+}
+@media(prefers-reduced-motion:reduce){#quip{animation:none}}
+</style>
+<header><div class="brand"><svg viewBox="0 0 32 32"><path d="M1 9 16 1 31 9 16 17Z M8 13 1 17 16 25 31 17 24 13 M8 21 1 24 16 32 31 24 24 21"/></svg>Forma</div>
+<button id="switch">3D-фигуры</button><button id="help" aria-label="Жесты"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14M12 17h.01"/></svg><span>Жесты</span></button>
+<button id="camera"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="15" height="14" rx="2"/><path d="M16 10 23 6v12l-7-4"/></svg><span>Включить камеру</span></button></header>
+<main><video muted playsinline></video><canvas id="court"></canvas><canvas id="target"></canvas><canvas id="stage"></canvas><canvas id="net"></canvas>
+<section id="hud"><div><small>ПОПАДАНИЯ</small><strong id="score">0</strong></div><div><div id="level"></div><div id="marks"></div></div><div><small>БРОСКИ</small><strong id="shots">0 / 10</strong></div></section>
+<button id="sound"></button><div id="quip" role="status" hidden></div><button id="restart" title="Начать заново" aria-label="Начать заново"></button>
+<div id="guide"></div><div id="result" hidden><h2></h2><button id="again">Ещё серия</button></div><canvas id="bones"></canvas>
+<button id="mode" hidden>Режим · Захват</button>
+<div id="status"></div><button id="full" title="Во весь экран"><svg viewBox="0 0 24 24"><path d="M2 8V2h6m8 0h6v6m0 8v6h-6m-8 0H2v-6"/></svg></button>
+<footer><nav><div id="shapes"></div><i></i><div id="tools">
+<button id="add" title="Добавить фигуру"></button><button id="remove" title="Удалить выбранную фигуру" hidden></button><i></i>
+<button id="color" title="Цвет фигуры"><span id="swatch"></span><input type="color" aria-label="Цвет фигуры"></button><i></i>
+<button id="pause"></button><button id="reset" title="Сбросить сцену"></button></div></nav>
+<div id="hint"></div></footer><div id="notice" role="status" hidden></div></main>
+<dialog><button id="close" aria-label="Закрыть">✕</button><h2>Управление</h2>
+<div id="rules"><p><b>Серия из 10 бросков.</b> Попадите в кольцо сверху. Каждое попадание приносит очко. С четвёртого броска кольцо движется, с седьмого становится уже. На последнем броске оно самое маленькое и быстрое. Цельтесь с упреждением.</p>
+<p><b>С камерой.</b> Накройте мяч правой ладонью и согните пальцы, как будто держите его. Толкните мяч вперёд к камере и немного вверх. Раскройте ладонь в движении. Чем быстрее замах, тем дальше полетит мяч.</p>
+<p><b>Мышью или касанием.</b> Захватите мяч, проведите вверх по направлению к кольцу и отпустите в движении. Пунктир показывает начало полёта.</p></div><div id="editorRules">
+<p><b>Захват правой рукой.</b> Наведите центр открытой ладони на фигуру. Когда метка станет сиреневой, согните пальцы, будто держите мяч. Зелёная метка означает, что вы держите фигуру.</p>
+<p><b>Перемещение и вращение.</b> Двигайте руку, наклоняйте и поворачивайте кисть, сохраняя захват. Разогните пальцы, чтобы оставить фигуру на месте.</p>
+<p>Чтобы изменить размер во время захвата, сводите и разводите большой и указательный пальцы левой руки.</p>
+<p><b>Режим «Формы»</b> включается кнопкой «Режим» на экране камеры. Первая рука двигает выбранную фигуру. Наклоняйте ладонь, чтобы повернуть её. Задержите жест на треть секунды для смены формы.</p>
+<p>Кулак — цилиндр · 1 — сфера · 2 — тор<br>3 — пирамида · 4 — куб · 5 — узел</p>
+<p>Вторая рука меняет размер. Сводите и разводите большой и указательный пальцы.</p>
+<p><b>Без камеры</b> перетащите фигуру. Для вращения удерживайте Shift или правую кнопку мыши. На телефоне поворачивайте и масштабируйте двумя пальцами.</p>
+<p>Нажмите «+», чтобы добавить фигуру. Выберите её касанием или щелчком. Видео обрабатывается только на устройстве.</p></div></dialog>
+<script>
+const dataFiles={three:'@three.min.js@',vision:'@vision_bundle.mjs@',loader:'@vision_wasm_internal.js@',wasm:'@vision_wasm_internal.wasm@',model:'@hand.task@'};
+function bytes(key){return Uint8Array.from(atob(dataFiles[key]),c=>c.charCodeAt(0))}
+function blob(key,type='text/javascript'){return URL.createObjectURL(new Blob([bytes(key)],{type}))}
+const lib=document.createElement('script');lib.src=blob('three');lib.onload=()=>{start()};document.head.append(lib)
+function start(){
+@app@
+}
+</script></html>
