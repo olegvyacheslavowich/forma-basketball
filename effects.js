@@ -1,7 +1,75 @@
 // Synthesised effects keep the game self-contained and playable offline.
 let audioCtx,master,noiseBuffer,muted=false
 const speaker=$('#sound')
+// On iOS use one native media player, unlocked by a real tap. Reuse it for
+// gesture-driven shots, which do not count as user activation in Safari.
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||
+ (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+const player=ios?document.createElement('audio'):null
+let mediaReady=false,pendingPlay=false,playId=0,priorityUntil=0
+const clips=new Map()
+function waveClip(name){
+ if(clips.has(name))return clips.get(name)
+ const rate=24000,samples=new Float32Array(rate)
+ let length=0
+ scoreEffect(name,(type,from,to,duration,gain,delay=0,attack=.005)=>{
+  const first=Math.round(delay*rate),count=Math.round(duration*rate)
+  length=Math.max(length,first+count)
+  let phase=0,low=0
+  for(let i=0;i<count;i++){
+   const t=i/rate,f=from*Math.pow(to/from,t/duration)
+   phase+=2*Math.PI*f/rate
+   const env=t<attack?t/attack:Math.exp(-6*(t-attack)/(duration-attack))
+   let s=Math.sin(phase)
+   if(type==='triangle')s=2/Math.PI*Math.asin(s)
+   if(type==='noise'){
+    low+=(Math.random()*2-1-low)*Math.min(1,5*f/rate)
+    s=low
+   }
+   samples[first+i]+=s*gain*env
+  }
+ })
+ const bytes=new ArrayBuffer(44+length*2),wav=new DataView(bytes)
+ function tag(start,value){for(let i=0;i<value.length;i++)wav.setUint8(start+i,value.charCodeAt(i))}
+ tag(0,'RIFF');wav.setUint32(4,bytes.byteLength-8,true);tag(8,'WAVEfmt ')
+ wav.setUint32(16,16,true);wav.setUint16(20,1,true);wav.setUint16(22,1,true)
+ wav.setUint32(24,rate,true);wav.setUint32(28,rate*2,true)
+ wav.setUint16(32,2,true);wav.setUint16(34,16,true);tag(36,'data')
+ wav.setUint32(40,length*2,true)
+ for(let i=0;i<length;i++)wav.setInt16(44+i*2,Math.tanh(samples[i]*2.6)*30000,true)
+ const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}))
+ clips.set(name,url)
+ return url
+}
+function mediaMode(type){
+ try{if(navigator.audioSession)navigator.audioSession.type=type}catch{}
+}
+function playClip(name){
+ if(muted||document.hidden||!game||selfie)return
+ if(name==='bounce'&&performance.now()<priorityUntil)return
+ if(name==='win'||name==='miss')priorityUntil=performance.now()+740
+ const id=++playId
+ pendingPlay=true
+ function blocked(error){
+  if(id!==playId||muted)return
+  pendingPlay=mediaReady=false;soundLabel()
+  notify(error?.name==='NotAllowedError'?'Safari приостановил звук. Нажмите на динамик.':'Не удалось воспроизвести звук. Нажмите на динамик.')
+ }
+ try{
+  player.src=waveClip(name)
+  player.play().then(()=>{
+   if(id!==playId)return
+   pendingPlay=false;mediaReady=true;soundLabel()
+  }).catch(blocked)
+ }catch(error){blocked(error)}
+}
+if(player){
+ player.preload='auto'
+ document.body.append(player)
+ player.src=waveClip('on')
+}
 function soundRunning(){
+ if(player)return !muted&&mediaReady
  return !muted&&audioCtx?.state==='running'
 }
 function soundLabel(){
@@ -12,6 +80,10 @@ function soundLabel(){
 }
 function unlockSound(){
  if(!game||muted||document.hidden)return
+ if(player){
+  if(!mediaReady&&!pendingPlay)playClip('on')
+  return
+ }
  try{
   if(!audioCtx||audioCtx.state==='closed'){
    audioCtx=new (window.AudioContext||window.webkitAudioContext)()
@@ -34,6 +106,7 @@ function resumeSound(){
 }
 function audioGesture(e){
  if(speaker.contains(e.target)||soundRunning())return
+ if(player&&!(e.target===canvas||cam.contains(e.target)))return
  unlockSound()
 }
 // On touch screens activation is granted on release, unlike a mouse press.
@@ -45,6 +118,17 @@ document.addEventListener('visibilitychange',resumeSound)
 window.addEventListener('pageshow',resumeSound)
 window.addEventListener('focus',resumeSound)
 speaker.onclick=()=>{
+ if(player){
+  muted=mediaReady||pendingPlay
+  if(muted){
+   playId++;mediaReady=pendingPlay=false;player.pause();mediaMode('auto')
+  }else{
+   mediaMode('playback')
+   playClip('on')
+  }
+  soundLabel()
+  return
+ }
  muted=soundRunning()
  if(!muted)unlockSound()
  if(master)master.gain.setTargetAtTime(muted?0:.65,audioCtx.currentTime,.008)
@@ -61,6 +145,10 @@ speaker.onclick=()=>{
 }
 soundLabel()
 function effect(name,volume=1){
+ if(player){
+  if(mediaReady||pendingPlay)playClip(name)
+  return
+ }
  if(!audioCtx||muted||!master||document.hidden)return
  if(!soundRunning()){resumeSound();return}
  const ac=audioCtx
@@ -79,6 +167,9 @@ function effect(name,volume=1){
   envelope.gain.exponentialRampToValueAtTime(.0001,end)
   envelope.connect(master);source.start(start);source.stop(end+.01)
  }
+ scoreEffect(name,note)
+}
+function scoreEffect(name,note){
  const chime=(tones,delay)=>tones.forEach((f,i)=>note('sine',f,f,.39,.21,delay+i*.08))
  switch(name){
   case 'on':chime([659,880],.02);break
