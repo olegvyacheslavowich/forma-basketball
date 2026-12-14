@@ -22,8 +22,10 @@ const leather=new T.ShaderMaterial({
 const sphere=new T.Mesh(new T.SphereGeometry(1,80,48),leather)
 gym.add(sphere)
 let ball={},hoop={},history=[],scores=[],particles=[],R,G,ground,screenKey='',hoverAt=0,handTime=0
+let previousWidth=0
 const guide=$('#guide'),result=$('#result')
 function layoutGame(){
+ const oldHeight=G/3.9,oldWidth=previousWidth
  R=Math.min(W*.16,H*.109)
  ground=H*.985
  G=H*3.9
@@ -34,7 +36,17 @@ function layoutGame(){
   const ratio=Math.min(2,devicePixelRatio)
   c.canvas.width=W*ratio;c.canvas.height=H*ratio;c.setTransform(ratio,0,0,ratio,0,0)
  }
- drawCourt();resetBall()
+ previousWidth=W
+ drawCourt()
+ if(oldHeight&&oldWidth&&['flight','done'].includes(ball.state)){
+  const k=H/oldHeight
+  ball.x=W/2+(ball.x-oldWidth/2)*k
+  for(const key of ['y','z','vx','vy','vz'])ball[key]*=k
+  moveHoop(0)
+  return
+ }
+ resetBall()
+ if(scores.length===10&&clean.checked){restart();return}
  if(scores.length===10){ball.state='over';$('#quip').hidden=true;result.hidden=false;$('#result h2').textContent='Попаданий — '+scores.filter(Boolean).length+' из 10'}
 }
 function resetBall(){
@@ -106,7 +118,10 @@ function shotPointer(e){
  }else if(ball.owner===e.pointerId){
   if(e.type==='pointermove'||e.type==='pointerup'){
    follow({x:e.offsetX,y:e.offsetY},e.timeStamp)
-   if(e.type==='pointerup')shoot()
+   if(e.type==='pointerup'){
+    if(dist(history[0],ball)<4&&history.length<=3)resetBall()
+    else shoot()
+   }
   }else resetBall()
  }
 }
@@ -182,7 +197,8 @@ function gameFrame(t,dt){
   const steps=Math.ceil(dt*240)
   for(let i=0;i<steps;i++){if(ball.state==="flight")moveHoop(dt/steps);simulate(dt/steps)}
   if(ball.state==='done'&&(ball.wait-=dt)<=0){
-   if(scores.length===10){
+   if(scores.length===10&&clean.checked){restart()}
+   else if(scores.length===10){
     ball.state='over';$('#quip').hidden=true;result.hidden=false;$('#result h2').textContent='Попаданий — '+scores.filter(Boolean).length+' из 10'
     effect('end')
    }else resetBall()
@@ -288,6 +304,7 @@ function drawNet(t,dt){
  ellipse(c,x,y,r,.17*r,'#b92c21',.14*r,0,Math.PI)
  ellipse(c,x,y-r*.02,r,.17*r,'#ff7839',.095*r,0,Math.PI)
  ellipse(c,x,y-r*.06,r,.17*r,'#ffcf87',.028*r,0,Math.PI)
+ if(clean.checked)return
  if(ball.state==='ready'||ball.state==='held'){
   const held=ball.state==='held'
 

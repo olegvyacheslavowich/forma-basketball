@@ -37,7 +37,7 @@ nav button{height:52px;width:clamp(44px,5vw,64px);padding:0}
 i{width:1px;height:36px;background:#858397;margin:0 6px}
 #tools svg{width:27px;height:27px}
 #color{position:relative}
-input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#color input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 #swatch{display:block;border-radius:100%;width:31px;height:31px;background:#b485ff}
 #hint{color:#c3c2d3;text-align:center;font-size:15px;white-space:pre-wrap}
 dialog{padding:24px 28px;width:min(420px,94vw);line-height:1.55}
@@ -106,8 +106,19 @@ body:not(.basket) :is(#target,#sound,#quip,#court,#net,#guide,#hud,#restart,#res
  .basket #status{max-width:calc(100% - 68px)}
 }
 @media(prefers-reduced-motion:reduce){#quip{animation:none}}
+#cleanLabel{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;color:#e6ddff;white-space:nowrap;min-height:40px}
+#clean{accent-color:#ba92ff;margin:0;width:18px;height:18px;cursor:pointer}
+@media(max-width:920px){header{gap:8px}.brand{font-size:21px;gap:6px}.brand svg{width:30px}header button{padding:0 10px;font-size:13px}#cleanLabel{font-size:13px;gap:5px}}
+@media(max-width:810px){#help span{display:none}}
+@media(max-width:640px){header{justify-content:space-between;padding:0 8px;gap:4px}.brand{display:none}header button{padding:0 7px;font-size:12px}}
+@media(max-width:485px){#camera span{display:none}#camera svg{display:block}header button{padding:0 8px}#cleanLabel{font-size:12px}}
+@media(max-width:350px){header button{padding:0 5px}#cleanLabel{font-size:11px}}
+body.clean header,body.clean main>:not(video,canvas),body.clean #bones,body.clean .live #court{display:none!important}
+body.clean main{top:0!important}
+body.clean #stage{cursor:none}
 </style>
 <header><div class="brand"><svg viewBox="0 0 32 32"><path d="M1 9 16 1 31 9 16 17Z M8 13 1 17 16 25 31 17 24 13 M8 21 1 24 16 32 31 24 24 21"/></svg>Forma</div>
+<label id="cleanLabel" title="Вернуть интерфейс — двойное касание или Esc"><input type="checkbox" id="clean" autocomplete="off">Скрыть интерфейс</label>
 <button id="switch">3D-фигуры</button><button id="help" aria-label="Жесты"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14M12 17h.01"/></svg><span>Жесты</span></button>
 <button id="camera"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="15" height="14" rx="2"/><path d="M16 10 23 6v12l-7-4"/></svg><span>Включить камеру</span></button></header>
 <main><video muted playsinline></video><canvas id="court"></canvas><canvas id="target"></canvas><canvas id="stage"></canvas><canvas id="net"></canvas>
@@ -122,6 +133,7 @@ body:not(.basket) :is(#target,#sound,#quip,#court,#net,#guide,#hud,#restart,#res
 <button id="pause"></button><button id="reset" title="Сбросить сцену"></button></div></nav>
 <div id="hint"></div></footer><div id="notice" role="status" hidden></div></main>
 <dialog><button id="close" aria-label="Закрыть">✕</button><h2>Управление</h2>
+<p><b>Скрыть интерфейс.</b> Чтобы вернуть панели, дважды коснитесь экрана, дважды щёлкните мышью или нажмите Esc.</p>
 <div id="rules"><p><b>Серия из 10 бросков.</b> Попадите в кольцо сверху. Каждое попадание приносит очко. С четвёртого броска кольцо движется, с седьмого становится уже. На последнем броске оно самое маленькое и быстрое. Цельтесь с упреждением.</p>
 <p><b>С камерой.</b> Накройте мяч правой ладонью и согните пальцы, как будто держите его. Толкните мяч вперёд к камере и немного вверх. Раскройте ладонь в движении. Чем быстрее замах, тем дальше полетит мяч.</p>
 <p><b>Мышью или касанием.</b> Захватите мяч, проведите вверх по направлению к кольцу и отпустите в движении. Пунктир показывает начало полёта.</p></div><div id="editorRules">
@@ -138,9 +150,37 @@ const files={'three': 'vendor/three.min.js', 'vision': 'vendor/vision_bundle.mjs
 function blob(key){return new URL(files[key],document.baseURI).href}
 const lib=document.createElement('script');lib.src=blob('three');lib.onload=()=>{start()};document.head.append(lib)
 function start(){
-const $=s=>document.querySelector(s), T=THREE, main=$('main'),canvas=$('#stage'),video=$('video'),color=$('input')
+const $=s=>document.querySelector(s), T=THREE, main=$('main'),canvas=$('#stage'),video=$('video'),color=$('#color input')
 const icon=p=>'<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>'
 let game=true
+const clean=$('#clean')
+let tapStart,lastTap
+function cleanView(enabled){
+ clean.checked=enabled
+ document.body.classList.toggle('clean',enabled)
+ tapStart=lastTap=null
+}
+cleanView(false)
+clean.onchange=()=>cleanView(clean.checked)
+document.addEventListener('keydown',e=>{
+ if(clean.checked&&e.key==='Escape')cleanView(false)
+})
+document.addEventListener('fullscreenchange',()=>{
+ if(!document.fullscreenElement&&clean.checked)cleanView(false)
+})
+canvas.addEventListener('pointerdown',e=>{
+ tapStart=clean.checked&&e.isPrimary?e:null
+},true)
+canvas.addEventListener('pointerup',e=>{
+ if(!tapStart||tapStart.pointerId!==e.pointerId)return
+ const start=tapStart
+ tapStart=null
+ if(e.timeStamp-start.timeStamp>320||dist(e,start)>14){lastTap=null;return}
+ if(lastTap&&e.timeStamp-lastTap.timeStamp<420&&dist(e,lastTap)<42)cleanView(false)
+ else lastTap=e
+},true)
+canvas.addEventListener('pointercancel',()=>{tapStart=lastTap=null})
+
 const paths=[
 'M12 1 2 6v12l10 5 10-5V6Z M2 6l10 5 10-5M12 11v12',
 'M1 12a11 11 0 1 0 22 0 11 11 0 1 0-22 0M7 12a5 11 0 1 0 10 0 5 11 0 1 0-10 0M1 12h22M3 6Q12 9 21 6M3 18Q12 15 21 18',
@@ -284,6 +324,11 @@ function frame(t){
 let grip=null, precision=true, rightLast=null, lastSeen=0
 let stream,tracker,previous,gesture,since,videoTime=-1,session=0
 const ctx=$('#bones').getContext('2d'),cam=$('#camera')
+function cameraLabel(){
+ cam.setAttribute('aria-label',cam.lastElementChild.textContent)
+ cam.title=cam.lastElementChild.textContent
+}
+cameraLabel()
 const touch=matchMedia('(pointer:coarse)').matches
 function status(msg){
  $('#status').textContent=msg||(touch?'Касание':'Мышь')
@@ -295,7 +340,7 @@ function stop(){
  session++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null
  release();rightLast=null;$('#mode').hidden=true
  previous=gesture=null;main.classList.remove('live');ctx.clearRect(0,0,W,H);status()
- cam.lastElementChild.textContent='Включить камеру'
+ cam.lastElementChild.textContent='Включить камеру';cameraLabel()
 }
 cam.onclick=async()=>{
  if(stream)return stop()
@@ -309,7 +354,7 @@ cam.onclick=async()=>{
  const {HandLandmarker}=await import(blob('vision'))
  tracker=await HandLandmarker.createFromOptions({wasmLoaderPath:blob('loader'),wasmBinaryPath:blob('wasm','application/wasm')},{baseOptions:{modelAssetPath:blob('model')},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.45,minHandPresenceConfidence:.45})
  }
- cam.lastElementChild.textContent='Выключить камеру'
+ cam.lastElementChild.textContent='Выключить камеру';cameraLabel()
  $('#mode').hidden=false;setMode(true)
  stream.getVideoTracks()[0].onended=stop
  track(++session)
@@ -586,8 +631,10 @@ const leather=new T.ShaderMaterial({
 const sphere=new T.Mesh(new T.SphereGeometry(1,80,48),leather)
 gym.add(sphere)
 let ball={},hoop={},history=[],scores=[],particles=[],R,G,ground,screenKey='',hoverAt=0,handTime=0
+let previousWidth=0
 const guide=$('#guide'),result=$('#result')
 function layoutGame(){
+ const oldHeight=G/3.9,oldWidth=previousWidth
  R=Math.min(W*.16,H*.109)
  ground=H*.985
  G=H*3.9
@@ -598,7 +645,17 @@ function layoutGame(){
   const ratio=Math.min(2,devicePixelRatio)
   c.canvas.width=W*ratio;c.canvas.height=H*ratio;c.setTransform(ratio,0,0,ratio,0,0)
  }
- drawCourt();resetBall()
+ previousWidth=W
+ drawCourt()
+ if(oldHeight&&oldWidth&&['flight','done'].includes(ball.state)){
+  const k=H/oldHeight
+  ball.x=W/2+(ball.x-oldWidth/2)*k
+  for(const key of ['y','z','vx','vy','vz'])ball[key]*=k
+  moveHoop(0)
+  return
+ }
+ resetBall()
+ if(scores.length===10&&clean.checked){restart();return}
  if(scores.length===10){ball.state='over';$('#quip').hidden=true;result.hidden=false;$('#result h2').textContent='Попаданий — '+scores.filter(Boolean).length+' из 10'}
 }
 function resetBall(){
@@ -670,7 +727,10 @@ function shotPointer(e){
  }else if(ball.owner===e.pointerId){
   if(e.type==='pointermove'||e.type==='pointerup'){
    follow({x:e.offsetX,y:e.offsetY},e.timeStamp)
-   if(e.type==='pointerup')shoot()
+   if(e.type==='pointerup'){
+    if(dist(history[0],ball)<4&&history.length<=3)resetBall()
+    else shoot()
+   }
   }else resetBall()
  }
 }
@@ -746,7 +806,8 @@ function gameFrame(t,dt){
   const steps=Math.ceil(dt*240)
   for(let i=0;i<steps;i++){if(ball.state==="flight")moveHoop(dt/steps);simulate(dt/steps)}
   if(ball.state==='done'&&(ball.wait-=dt)<=0){
-   if(scores.length===10){
+   if(scores.length===10&&clean.checked){restart()}
+   else if(scores.length===10){
     ball.state='over';$('#quip').hidden=true;result.hidden=false;$('#result h2').textContent='Попаданий — '+scores.filter(Boolean).length+' из 10'
     effect('end')
    }else resetBall()
@@ -852,6 +913,7 @@ function drawNet(t,dt){
  ellipse(c,x,y,r,.17*r,'#b92c21',.14*r,0,Math.PI)
  ellipse(c,x,y-r*.02,r,.17*r,'#ff7839',.095*r,0,Math.PI)
  ellipse(c,x,y-r*.06,r,.17*r,'#ffcf87',.028*r,0,Math.PI)
+ if(clean.checked)return
  if(ball.state==='ready'||ball.state==='held'){
   const held=ball.state==='held'
 

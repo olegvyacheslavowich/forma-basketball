@@ -1,6 +1,34 @@
-const $=s=>document.querySelector(s), T=THREE, main=$('main'),canvas=$('#stage'),video=$('video'),color=$('input')
+const $=s=>document.querySelector(s), T=THREE, main=$('main'),canvas=$('#stage'),video=$('video'),color=$('#color input')
 const icon=p=>'<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>'
 let game=true
+const clean=$('#clean')
+let tapStart,lastTap
+function cleanView(enabled){
+ clean.checked=enabled
+ document.body.classList.toggle('clean',enabled)
+ tapStart=lastTap=null
+}
+cleanView(false)
+clean.onchange=()=>cleanView(clean.checked)
+document.addEventListener('keydown',e=>{
+ if(clean.checked&&e.key==='Escape')cleanView(false)
+})
+document.addEventListener('fullscreenchange',()=>{
+ if(!document.fullscreenElement&&clean.checked)cleanView(false)
+})
+canvas.addEventListener('pointerdown',e=>{
+ tapStart=clean.checked&&e.isPrimary?e:null
+},true)
+canvas.addEventListener('pointerup',e=>{
+ if(!tapStart||tapStart.pointerId!==e.pointerId)return
+ const start=tapStart
+ tapStart=null
+ if(e.timeStamp-start.timeStamp>320||dist(e,start)>14){lastTap=null;return}
+ if(lastTap&&e.timeStamp-lastTap.timeStamp<420&&dist(e,lastTap)<42)cleanView(false)
+ else lastTap=e
+},true)
+canvas.addEventListener('pointercancel',()=>{tapStart=lastTap=null})
+
 const paths=[
 'M12 1 2 6v12l10 5 10-5V6Z M2 6l10 5 10-5M12 11v12',
 'M1 12a11 11 0 1 0 22 0 11 11 0 1 0-22 0M7 12a5 11 0 1 0 10 0 5 11 0 1 0-10 0M1 12h22M3 6Q12 9 21 6M3 18Q12 15 21 18',
@@ -144,6 +172,11 @@ function frame(t){
 let grip=null, precision=true, rightLast=null, lastSeen=0
 let stream,tracker,previous,gesture,since,videoTime=-1,session=0
 const ctx=$('#bones').getContext('2d'),cam=$('#camera')
+function cameraLabel(){
+ cam.setAttribute('aria-label',cam.lastElementChild.textContent)
+ cam.title=cam.lastElementChild.textContent
+}
+cameraLabel()
 const touch=matchMedia('(pointer:coarse)').matches
 function status(msg){
  $('#status').textContent=msg||(touch?'Касание':'Мышь')
@@ -155,7 +188,7 @@ function stop(){
  session++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null
  release();rightLast=null;$('#mode').hidden=true
  previous=gesture=null;main.classList.remove('live');ctx.clearRect(0,0,W,H);status()
- cam.lastElementChild.textContent='Включить камеру'
+ cam.lastElementChild.textContent='Включить камеру';cameraLabel()
 }
 cam.onclick=async()=>{
  if(stream)return stop()
@@ -169,7 +202,7 @@ cam.onclick=async()=>{
  const {HandLandmarker}=await import(blob('vision'))
  tracker=await HandLandmarker.createFromOptions({wasmLoaderPath:blob('loader'),wasmBinaryPath:blob('wasm','application/wasm')},{baseOptions:{modelAssetBuffer:bytes('model')},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.45,minHandPresenceConfidence:.45})
  }
- cam.lastElementChild.textContent='Выключить камеру'
+ cam.lastElementChild.textContent='Выключить камеру';cameraLabel()
  $('#mode').hidden=false;setMode(true)
  stream.getVideoTracks()[0].onended=stop
  track(++session)

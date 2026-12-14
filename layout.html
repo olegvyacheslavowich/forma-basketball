@@ -37,7 +37,7 @@ nav button{height:52px;width:clamp(44px,5vw,64px);padding:0}
 i{width:1px;height:36px;background:#858397;margin:0 6px}
 #tools svg{width:27px;height:27px}
 #color{position:relative}
-input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#color input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 #swatch{display:block;border-radius:100%;width:31px;height:31px;background:#b485ff}
 #hint{color:#c3c2d3;text-align:center;font-size:15px;white-space:pre-wrap}
 dialog{padding:24px 28px;width:min(420px,94vw);line-height:1.55}
@@ -106,8 +106,19 @@ body:not(.basket) :is(#target,#sound,#quip,#court,#net,#guide,#hud,#restart,#res
  .basket #status{max-width:calc(100% - 68px)}
 }
 @media(prefers-reduced-motion:reduce){#quip{animation:none}}
+#cleanLabel{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;color:#e6ddff;white-space:nowrap;min-height:40px}
+#clean{accent-color:#ba92ff;margin:0;width:18px;height:18px;cursor:pointer}
+@media(max-width:920px){header{gap:8px}.brand{font-size:21px;gap:6px}.brand svg{width:30px}header button{padding:0 10px;font-size:13px}#cleanLabel{font-size:13px;gap:5px}}
+@media(max-width:810px){#help span{display:none}}
+@media(max-width:640px){header{justify-content:space-between;padding:0 8px;gap:4px}.brand{display:none}header button{padding:0 7px;font-size:12px}}
+@media(max-width:485px){#camera span{display:none}#camera svg{display:block}header button{padding:0 8px}#cleanLabel{font-size:12px}}
+@media(max-width:350px){header button{padding:0 5px}#cleanLabel{font-size:11px}}
+body.clean header,body.clean main>:not(video,canvas),body.clean #bones,body.clean .live #court{display:none!important}
+body.clean main{top:0!important}
+body.clean #stage{cursor:none}
 </style>
 <header><div class="brand"><svg viewBox="0 0 32 32"><path d="M1 9 16 1 31 9 16 17Z M8 13 1 17 16 25 31 17 24 13 M8 21 1 24 16 32 31 24 24 21"/></svg>Forma</div>
+<label id="cleanLabel" title="Вернуть интерфейс — двойное касание или Esc"><input type="checkbox" id="clean" autocomplete="off">Скрыть интерфейс</label>
 <button id="switch">3D-фигуры</button><button id="help" aria-label="Жесты"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14M12 17h.01"/></svg><span>Жесты</span></button>
 <button id="camera"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="15" height="14" rx="2"/><path d="M16 10 23 6v12l-7-4"/></svg><span>Включить камеру</span></button></header>
 <main><video muted playsinline></video><canvas id="court"></canvas><canvas id="target"></canvas><canvas id="stage"></canvas><canvas id="net"></canvas>
@@ -122,6 +133,7 @@ body:not(.basket) :is(#target,#sound,#quip,#court,#net,#guide,#hud,#restart,#res
 <button id="pause"></button><button id="reset" title="Сбросить сцену"></button></div></nav>
 <div id="hint"></div></footer><div id="notice" role="status" hidden></div></main>
 <dialog><button id="close" aria-label="Закрыть">✕</button><h2>Управление</h2>
+<p><b>Скрыть интерфейс.</b> Чтобы вернуть панели, дважды коснитесь экрана, дважды щёлкните мышью или нажмите Esc.</p>
 <div id="rules"><p><b>Серия из 10 бросков.</b> Попадите в кольцо сверху. Каждое попадание приносит очко. С четвёртого броска кольцо движется, с седьмого становится уже. На последнем броске оно самое маленькое и быстрое. Цельтесь с упреждением.</p>
 <p><b>С камерой.</b> Накройте мяч правой ладонью и согните пальцы, как будто держите его. Толкните мяч вперёд к камере и немного вверх. Раскройте ладонь в движении. Чем быстрее замах, тем дальше полетит мяч.</p>
 <p><b>Мышью или касанием.</b> Захватите мяч, проведите вверх по направлению к кольцу и отпустите в движении. Пунктир показывает начало полёта.</p></div><div id="editorRules">
